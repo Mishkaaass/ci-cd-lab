@@ -239,3 +239,9 @@ flowchart LR
 **Release policy:** Existing release tags and pinned Kubernetes images are not rewritten by this documentation change. A merge into `main` may still run the existing CD and update the mutable `latest` tag.
 
 **License:** [MIT](LICENSE) · Copyright © 2026 Moshe Bogo. Demo environment only; users remain responsible for protecting their own Docker/Kubernetes credentials and data.
+
+## Security and delivery boundary
+
+See [SECURITY.md](SECURITY.md) and the [container release policy](docs/container-security-policy.md).
+A registry candidate is not a verified release. Only the exact candidate digest
+that passed the required checks is eligible for the SHA and latest tags.

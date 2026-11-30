@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: cd-publish-main
@@ -24,12 +23,51 @@ jobs:
           github.event.workflow_run.head_repository.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    env:
+      TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
 
     steps:
+      - name: Verify exact successful CI attempt and protected main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN: ${{ github.event.workflow_run.id }}
+          CI_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ "$TESTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$CI_RUN" =~ ^[0-9]+$ && "$CI_ATTEMPT" =~ ^[0-9]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.protected')" = true
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$TESTED_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN/attempts/$CI_ATTEMPT/jobs?per_page=100" > "$RUNNER_TEMP/ci-jobs.json"
+          python3 - "$RUNNER_TEMP/ci-jobs.json" <<'PY'
+          import json, sys
+          wanted = {
+              "Code quality", "Python tests", "Dependency security",
+              "Secret security", "Container security",
+              "API and browser security", "Isolated API attack scan",
+          }
+          with open(sys.argv[1], encoding="utf-8") as report:
+              jobs = json.load(report)["jobs"]
+          if len(jobs) != len(wanted) or {j["name"] for j in jobs} != wanted:
+              raise SystemExit("Required CI job set does not match")
+          if not all(j["status"] == "completed" and j["conclusion"] == "success" for j in jobs):
+              raise SystemExit("A required CI gate did not pass")
+          print("[PASS] All seven gates passed on the exact CI attempt")
+          PY
+
       - name: Download tested commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Verify source identity
+        run: test "$(git rev-parse HEAD)" = "$TESTED_SHA"
 
       - name: Prepare GHCR image name
         id: image
@@ -56,7 +94,7 @@ jobs:
           sbom: true
           provenance: mode=max
           tags: |
-            ${{ steps.image.outputs.name }}:sha-${{ github.event.workflow_run.head_sha }}
+            ${{ steps.image.outputs.name }}:candidate-${{ github.event.workflow_run.head_sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha }}
@@ -79,7 +117,13 @@ jobs:
       - name: Check container security policy
         env:
           IMAGE: ${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}
-        run: sh scripts/scan-image.sh "$IMAGE"
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ "$IMAGE" =~ @sha256:[0-9a-f]{64}$ ]]
+          docker pull "$IMAGE"
+          test "$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$TESTED_SHA"
+          sh scripts/scan-image.sh "$IMAGE"
 
       - name: Verify authenticated published image and run isolated API attacks
         env:
@@ -96,28 +140,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      # workflow_run may complete out of order; a stale build must not reset latest.
-      - name: Refuse stale main release
+      # A candidate is not an approved release until its exact digest passes.
+      - name: Promote verified current main digest
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          set -euo pipefail
-          main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
-          if [ "$main_sha" != "$TESTED_SHA" ]; then
-            echo "::error::Newer main commit exists; refusing to overwrite latest"
-            exit 1
-          fi
-
-      - name: Promote verified image to latest
-        env:
           CANDIDATE: ${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}
-          LATEST: ${{ steps.image.outputs.name }}:latest
+          NAME: ${{ steps.image.outputs.name }}
         run: |
+          set -Eeuo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.protected')" = true
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$TESTED_SHA"
           docker buildx imagetools create --prefer-index=false \
-            --tag "$LATEST" \
-            "$CANDIDATE"
+            --tag "$NAME:sha-$TESTED_SHA" --tag "$NAME:latest" "$CANDIDATE"
+          for tag in "$NAME:sha-$TESTED_SHA" "$NAME:latest"; do
+            test "$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}')" = "${CANDIDATE##*@}"
+          done
 
       - name: Record verified release
         env:

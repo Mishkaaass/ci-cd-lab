@@ -28,3 +28,14 @@ pinned to the official multi-platform image index inspected by CI. Argo CD's
 installation URL pins the official release commit and checks the downloaded
 manifest against that release's Git blob ID before applying it. A manifest
 integrity check is not a signature or a vulnerability scan of every image.
+
+## Final delivery boundary
+
+The downstream CD job confirms all seven jobs on the triggering CI attempt,
+checks the protected current main SHA before checkout and again before promotion,
+and does not persist checkout credentials. The registry candidate receives only
+a candidate tag until its exact digest passes Trivy and the authenticated API
+scan. The revision label is checked, then the SHA and latest tags are promoted
+and their digests verified. GitOps remains a separate manual reviewed action.
+CI also scans the exact pinned PostgreSQL and Nginx runtime images, not merely
+their manifest metadata. No new exception to the vulnerability policy is added.
