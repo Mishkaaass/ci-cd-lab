@@ -7,7 +7,10 @@ USER root
 RUN apk upgrade --no-cache \
     && apk add --no-cache su-exec \
     && rm /usr/local/bin/gosu \
-    && ln -s "$(command -v su-exec)" /usr/local/bin/gosu \
+    && cp "$(command -v su-exec)" /usr/local/bin/gosu \
+    && chmod 0755 /usr/local/bin/gosu \
+    && test ! -L /usr/local/bin/gosu \
+    && cmp "$(command -v su-exec)" /usr/local/bin/gosu \
     && test "$(id -u postgres)" = 70 \
     && test "$(id -g postgres)" = 70 \
     && test "$(gosu postgres id -u)" = 70 \

@@ -182,6 +182,7 @@ jobs:
           set -Eeuo pipefail
           sh scripts/scan-image.sh ci-cd-lab:ci
           sh scripts/scan-image.sh opsboard-demo:ci
+          docker run --rm --network none --entrypoint sh opsboard-postgres:lab -ec 'test ! -L /usr/local/bin/gosu; cmp "$(command -v su-exec)" /usr/local/bin/gosu; test "$(gosu postgres id -u)" = 70'
           sh scripts/scan-image.sh opsboard-postgres:lab
           sh scripts/scan-image.sh opsboard-nginx:lab
 
@@ -208,6 +209,25 @@ jobs:
           docker compose exec -T db psql -U opsboard -d opsboard -v ON_ERROR_STOP=1 -c 'SELECT 1;'
           test "$(docker compose exec -T db id -u postgres)" = 70
           echo '[PASS] Patched database and real Blue/Green proxy started'
+
+      - name: Verify patched PostgreSQL as restricted Kubernetes UID
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          name="opsboard-pg-restricted-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+          docker run -d --name "$name" --network none --user 70:70 --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /var/lib/postgresql:rw,uid=70,gid=70,mode=0700 \
+            --tmpfs /var/run/postgresql:rw,uid=70,gid=70,mode=0770 \
+            --tmpfs /tmp:rw,uid=70,gid=70,mode=1777 \
+            -e POSTGRES_USER=security_test -e POSTGRES_PASSWORD=ephemeral_ci_only \
+            -e POSTGRES_DB=opsboard_security_test opsboard-postgres:lab
+          for _ in $(seq 1 60); do
+            if docker exec "$name" pg_isready -h 127.0.0.1 -U security_test -d opsboard_security_test; then break; fi
+            sleep 1
+          done
+          docker exec -e PGPASSWORD=ephemeral_ci_only "$name" psql -h 127.0.0.1 -U security_test -d opsboard_security_test -v ON_ERROR_STOP=1 -c 'SELECT 1;'
+          echo '[PASS] Restricted PostgreSQL runtime starts and serves SQL'
 
   application-security:
     name: API and browser security
