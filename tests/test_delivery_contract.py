@@ -40,5 +40,5 @@ def test_ci_checkout_and_runtime_scan_contract():
     assert flow.count("uses: actions/checkout@") == flow.count(
         "persist-credentials: false"
     )
-    assert "sh scripts/scan-image.sh postgres:" in flow
-    assert "sh scripts/scan-image.sh nginx:" in flow
+    assert "sh scripts/scan-image.sh opsboard-postgres:lab" in flow
+    assert "sh scripts/scan-image.sh opsboard-nginx:lab" in flow

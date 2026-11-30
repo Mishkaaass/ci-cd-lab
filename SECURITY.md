@@ -23,3 +23,8 @@ local reviewer entry points.
 Report security concerns privately to the repository maintainer (use GitHub
 private vulnerability reporting if available). Do not include secrets or
 working exploit data in a public issue.
+
+The previous PostgreSQL and Nginx runtime pins failed the expanded audit.
+The patched Compose images are tested separately; do not start the old
+GitOps database pin until a verified replacement digest has been published
+and promoted in a reviewed manifest PR. Preserve existing PVCs and backups.

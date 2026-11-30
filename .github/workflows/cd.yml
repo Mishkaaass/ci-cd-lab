@@ -99,6 +99,33 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha }}
 
+      - name: Build and publish patched PostgreSQL candidate
+        id: postgres
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: .
+          file: Dockerfile.postgres
+          push: true
+          sbom: true
+          provenance: mode=max
+          tags: ${{ steps.image.outputs.name }}:postgres-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha }}
+      - name: Build and publish patched Nginx candidate
+        id: nginx
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: .
+          file: Dockerfile.nginx
+          push: true
+          sbom: true
+          provenance: mode=max
+          tags: ${{ steps.image.outputs.name }}:nginx-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha }}
+
       - name: Set up Trivy (official container image)
         shell: bash
         run: |
@@ -117,19 +144,25 @@ jobs:
       - name: Check container security policy
         env:
           IMAGE: ${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}
+          POSTGRES: ${{ steps.image.outputs.name }}@${{ steps.postgres.outputs.digest }}
+          NGINX: ${{ steps.image.outputs.name }}@${{ steps.nginx.outputs.digest }}
         shell: bash
         run: |
           set -Eeuo pipefail
-          [[ "$IMAGE" =~ @sha256:[0-9a-f]{64}$ ]]
-          docker pull "$IMAGE"
-          test "$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$TESTED_SHA"
-          sh scripts/scan-image.sh "$IMAGE"
+          for exact in "$IMAGE" "$POSTGRES" "$NGINX"; do
+            [[ "$exact" =~ @sha256:[0-9a-f]{64}$ ]]
+            docker pull "$exact"
+            test "$(docker image inspect "$exact" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$TESTED_SHA"
+            sh scripts/scan-image.sh "$exact"
+          done
+          docker run --rm --network none "$NGINX" nginx -t
 
       - name: Verify authenticated published image and run isolated API attacks
         env:
           IMAGE: ${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}
           GIT_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: python3 scripts/test-release-security.py "$IMAGE" "$GIT_SHA"
+          POSTGRES: ${{ steps.image.outputs.name }}@${{ steps.postgres.outputs.digest }}
+        run: python3 scripts/test-release-security.py "$IMAGE" "$GIT_SHA" "$POSTGRES"
 
       - name: Save sanitized release security report
         if: always()
@@ -147,6 +180,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE: ${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}
           NAME: ${{ steps.image.outputs.name }}
+          POSTGRES: ${{ steps.image.outputs.name }}@${{ steps.postgres.outputs.digest }}
+          NGINX: ${{ steps.image.outputs.name }}@${{ steps.nginx.outputs.digest }}
         run: |
           set -Eeuo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.protected')" = true
@@ -155,6 +190,14 @@ jobs:
             --tag "$NAME:sha-$TESTED_SHA" --tag "$NAME:latest" "$CANDIDATE"
           for tag in "$NAME:sha-$TESTED_SHA" "$NAME:latest"; do
             test "$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}')" = "${CANDIDATE##*@}"
+          done
+          for role in postgres nginx; do
+            if [ "$role" = postgres ]; then exact="$POSTGRES"; else exact="$NGINX"; fi
+            tag="$NAME:$role-sha-$TESTED_SHA"
+            docker buildx imagetools create --prefer-index=false --tag "$tag" "$exact"
+            test "$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}')" = "${exact##*@}"
+            printf 'VERIFIED_RUNTIME_%s=%s\n' "$role" "$exact"
+            printf 'Verified %s: `%s`\n' "$role" "$exact" >> "$GITHUB_STEP_SUMMARY"
           done
 
       - name: Record verified release

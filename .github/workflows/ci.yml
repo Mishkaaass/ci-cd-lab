@@ -137,7 +137,7 @@ jobs:
   docker:
     name: Container security
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
 
     steps:
       - name: Download repository
@@ -148,13 +148,15 @@ jobs:
       - name: Inspect official runtime image manifests
         run: |
           docker buildx imagetools inspect python:3.14-slim@sha256:22eafb370920ad8b429e0aec3fff433e0669968519f5d60469d83729c138b28b
-          docker buildx imagetools inspect postgres:18.6-alpine3.24@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
-          docker buildx imagetools inspect nginx:stable-alpine3.24@sha256:8eb2b5540eae779603cc3db84b3986a15ecb5308b54303146eee9837c137b51a
+          docker buildx imagetools inspect postgres:18.7-alpine3.24@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+          docker buildx imagetools inspect nginx:stable-alpine3.24@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
 
       - name: Build application and Blue/Green demo Docker images
         run: |
           docker build -t ci-cd-lab:ci .
           docker build -f Dockerfile.demo -t opsboard-demo:ci .
+          docker build -f Dockerfile.postgres -t opsboard-postgres:lab .
+          docker build -f Dockerfile.nginx -t opsboard-nginx:lab .
 
       - name: Set up Trivy (official container image)
         shell: bash
@@ -174,48 +176,43 @@ jobs:
       - name: Check Kubernetes configuration
         run: trivy config --severity HIGH,CRITICAL --exit-code 1 k8s
 
-      # Temporary diagnostic: discover and scan official replacements, never promote.
-      - name: Review official runtime replacement candidates
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          for image in postgres:18.7-alpine3.24 postgres:18.7-alpine3.23 nginx:stable-alpine3.24; do
-            digest="$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}')"
-            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-            exact="$image@$digest"
-            printf 'RUNTIME_CANDIDATE=%s\n' "$exact"
-            if sh scripts/scan-image.sh "$exact"; then
-              printf 'RUNTIME_CANDIDATE_PASS=%s\n' "$exact"
-            else
-              printf 'RUNTIME_CANDIDATE_BLOCKED=%s\n' "$exact"
-            fi
-          done
-
-      - name: Check security policy for BOTH app and demo images
+      - name: Check security policy for app, demo and patched runtime images
         shell: bash
         run: |
           set -Eeuo pipefail
           sh scripts/scan-image.sh ci-cd-lab:ci
           sh scripts/scan-image.sh opsboard-demo:ci
-          sh scripts/scan-image.sh postgres:18.6-alpine3.24@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
-          sh scripts/scan-image.sh nginx:stable-alpine3.24@sha256:8eb2b5540eae779603cc3db84b3986a15ecb5308b54303146eee9837c137b51a
+          sh scripts/scan-image.sh opsboard-postgres:lab
+          sh scripts/scan-image.sh opsboard-nginx:lab
+
+      - name: Smoke exact scanned PostgreSQL and Nginx in disposable Compose
+        env:
+          COMPOSE_PROJECT_NAME: opsboard-ci-${{ github.run_id }}-${{ github.run_attempt }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
+          test -z "$(docker compose ps -aq)"
+          trap 'docker compose down -v --remove-orphans' EXIT
+          docker tag opsboard-demo:ci opsboard-demo:blue-local
+          docker tag opsboard-demo:ci opsboard-demo:green-local
+          docker compose up -d --no-build --pull never
+          for _ in $(seq 1 60); do
+            if curl -fsS --max-time 2 http://127.0.0.1:8080/ready >/dev/null && docker compose exec -T db pg_isready -U opsboard -d opsboard; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS --max-time 5 http://127.0.0.1:8080/version
+          docker compose exec -T nginx nginx -t
+          docker compose exec -T db psql -U opsboard -d opsboard -v ON_ERROR_STOP=1 -c 'SELECT 1;'
+          test "$(docker compose exec -T db id -u postgres)" = 70
+          echo '[PASS] Patched database and real Blue/Green proxy started'
 
   application-security:
     name: API and browser security
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    services:
-      postgres:
-        image: postgres:18.6-alpine3.24@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
-        env:
-          POSTGRES_USER: security_test
-          POSTGRES_PASSWORD: ephemeral_ci_only
-          POSTGRES_DB: opsboard_security_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U security_test -d opsboard_security_test"
-          --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -232,11 +229,28 @@ jobs:
         run: |
           python -m pip install -r requirements-browser.txt
           python -m playwright install --with-deps chromium
+      - name: Start isolated patched PostgreSQL on loopback
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker build -f Dockerfile.postgres -t opsboard-postgres:lab .
+          docker run -d --name "opsboard-test-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_USER=security_test -e POSTGRES_PASSWORD=ephemeral_ci_only \
+            -e POSTGRES_DB=opsboard_security_test opsboard-postgres:lab
+          for _ in $(seq 1 60); do
+            if docker exec "opsboard-test-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" pg_isready -U security_test -d opsboard_security_test; then exit 0; fi
+            sleep 1
+          done
+          exit 1
       - name: Test API with PostgreSQL and UI with Chromium
         env:
           SECURITY_DATABASE_URL: postgresql+psycopg://security_test:ephemeral_ci_only@127.0.0.1:5432/opsboard_security_test
           RUN_BROWSER_SECURITY: "1"
         run: python -m pytest tests/security -v
+      - name: Clean up disposable API test database
+        if: always()
+        run: docker rm -f "opsboard-test-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" || true
 
   active-security:
     name: Isolated API attack scan
@@ -247,9 +261,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Build test image
-        run: docker build -t opsboard:security-ci .
+        run: |
+          docker build -t opsboard:security-ci .
+          docker build -f Dockerfile.postgres -t opsboard-postgres:lab .
       - name: Test authenticated image and run ZAP
-        run: python3 scripts/test-release-security.py opsboard:security-ci "$GITHUB_SHA"
+        run: python3 scripts/test-release-security.py opsboard:security-ci "$GITHUB_SHA" opsboard-postgres:lab
       - name: Save sanitized scan report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
