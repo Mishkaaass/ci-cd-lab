@@ -174,6 +174,23 @@ jobs:
       - name: Check Kubernetes configuration
         run: trivy config --severity HIGH,CRITICAL --exit-code 1 k8s
 
+      # Temporary diagnostic: discover and scan official replacements, never promote.
+      - name: Review official runtime replacement candidates
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          for image in postgres:18.7-alpine3.24 postgres:18.7-alpine3.23 nginx:stable-alpine3.24; do
+            digest="$(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}')"
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            exact="$image@$digest"
+            printf 'RUNTIME_CANDIDATE=%s\n' "$exact"
+            if sh scripts/scan-image.sh "$exact"; then
+              printf 'RUNTIME_CANDIDATE_PASS=%s\n' "$exact"
+            else
+              printf 'RUNTIME_CANDIDATE_BLOCKED=%s\n' "$exact"
+            fi
+          done
+
       - name: Check security policy for BOTH app and demo images
         shell: bash
         run: |
