@@ -11,10 +11,6 @@ import time
 import uuid
 from pathlib import Path
 
-POSTGRES = (
-    "postgres:18.6-alpine3.24@sha256:"
-    "10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5"
-)
 ZAP = (
     "docker.io/zaproxy/zap-stable@sha256:"
     "030d3df57735dacbb83464854758e674dd9ad01d79d12a129a8e58b1fd384238"
@@ -89,11 +85,11 @@ def valid_coverage(coverage):
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4:
         raise SystemExit(
-            "Usage: python3 scripts/test-release-security.py IMAGE EXPECTED_GIT_SHA"
+            "Usage: test-release-security.py IMAGE EXPECTED_GIT_SHA POSTGRES_IMAGE"
         )
-    image, sha = sys.argv[1:]
+    image, sha, postgres = sys.argv[1:]
     ids = []
     network_id = None
     network_name = "opsboard-security-" + uuid.uuid4().hex[:12]
@@ -115,7 +111,7 @@ def main():
         return identifier
 
     try:
-        for candidate in (image, POSTGRES, ZAP):
+        for candidate in (image, postgres, ZAP):
             # CI images can exist only locally; pull released images by digest.
             if "@sha256:" in candidate:
                 docker("pull", candidate, timeout=300)
@@ -151,7 +147,7 @@ def main():
                 "POSTGRES_USER=opsboard",
                 "-e",
                 "POSTGRES_PASSWORD=" + password,
-                POSTGRES,
+                postgres,
             )
             docker("start", db)
             for _ in range(60):

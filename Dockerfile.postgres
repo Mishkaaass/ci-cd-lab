@@ -1,0 +1,35 @@
+# Reviewed official PostgreSQL 18 / Alpine base; preserve its runtime layout.
+FROM postgres:18.7-alpine3.24@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71 AS patched
+USER root
+# Replace the vulnerable Go helper with Alpine's packaged privilege-drop tool.
+# Both upstream entrypoints must call the replacement. Fail on upstream drift.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache su-exec \
+    && for script in /usr/local/bin/docker-entrypoint.sh /usr/local/bin/docker-ensure-initdb.sh; do \
+         grep -q 'exec gosu postgres' "$script" && \
+         sed -i 's/exec gosu postgres/exec su-exec postgres/' "$script" && \
+         grep -q 'exec su-exec postgres' "$script" || exit 1; \
+       done \
+    && rm /usr/local/bin/gosu \
+    && test ! -e /usr/local/bin/gosu \
+    && test "$(id -u postgres)" = 70 \
+    && test "$(id -g postgres)" = 70 \
+    && test "$(su-exec postgres id -u)" = 70 \
+    && postgres --version
+
+# Start a fresh final image from the patched filesystem, not the vulnerable
+# upstream layers. Retain the official runtime entrypoint and data contract.
+# Buildx provenance still records the exact upstream source digest.
+FROM scratch
+COPY --from=patched / /
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    LANG=en_US.utf8 \
+    PG_MAJOR=18 \
+    PG_VERSION=18.7 \
+    PGDATA=/var/lib/postgresql/18/docker
+USER 0:0
+VOLUME ["/var/lib/postgresql"]
+ENTRYPOINT ["docker-entrypoint.sh"]
+STOPSIGNAL SIGINT
+EXPOSE 5432
+CMD ["postgres"]

@@ -192,7 +192,9 @@ def isolated_scan(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(scan.tempfile, "TemporaryDirectory", RunnerDirectory)
     monkeypatch.setattr(scan.subprocess, "run", docker_run)
-    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "fixture:image", "fixture-sha"])
+    monkeypatch.setattr(
+        sys, "argv", [str(SCRIPT), "fixture:image", "fixture-sha", "fixture:postgres"]
+    )
     return scan, state
 
 
