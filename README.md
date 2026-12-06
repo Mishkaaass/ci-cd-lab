@@ -236,7 +236,7 @@ flowchart LR
 
 **Details for engineers:** [Unified runbook](docs/unified-console.md) · [Docker walkthrough](docs/demo-docker-blue-green.md) · [GitOps walkthrough](docs/demo-kubernetes-argocd.md) · [GitOps runbook](docs/kubernetes-gitops.md) · [Security model](docs/security-lab.md) · [CI](.github/workflows/ci.yml) · [CD](.github/workflows/cd.yml) · [Releases](https://github.com/Mishkaaass/ci-cd-lab/releases)
 
-**Release policy:** Existing release tags and pinned Kubernetes images are not rewritten by this documentation change. A merge into `main` may still run the existing CD and update the mutable `latest` tag.
+**Release policy:** Start a new learner checkout from current `main`; older release archives are historical. The GitOps image is promoted separately through a reviewed manifest PR using a verified CD digest. The Container security job exercises the actual Blue/Green and GitOps learner entry points on disposable hosted Linux. See [release checklist](docs/release-checklist.md).
 
 **License:** [MIT](LICENSE) · Copyright © 2026 Moshe Bogo. Demo environment only; users remain responsible for protecting their own Docker/Kubernetes credentials and data.
 

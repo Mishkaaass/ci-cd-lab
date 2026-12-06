@@ -250,7 +250,17 @@ prepare_source() {
     kube -n argocd label secret opsboard-repo \
       argocd.argoproj.io/secret-type=repository --overwrite >/dev/null
   fi
-  python3 - "$remote" "$STATE/argo-opsboard.yaml" <<'PY'
+  # Only the hosted CI acceptance drill may select its immutable test revision.
+  # Normal learners always reconcile Git main; no default context changes.
+  local revision=main
+  if [ -n "${OPSBOARD_CI_GIT_REVISION:-}" ]; then
+    [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] ||
+      fail "CI revision override is not permitted on a learner machine"
+    [[ "$remote" == "$ORIGINAL_REPO" && "$OPSBOARD_CI_GIT_REVISION" =~ ^[a-f0-9]{40}$ ]] ||
+      fail "CI revision must be an immutable commit in the official repo"
+    revision="$OPSBOARD_CI_GIT_REVISION"
+  fi
+  python3 - "$remote" "$STATE/argo-opsboard.yaml" "$revision" <<'PY'
 from pathlib import Path
 import sys
 
@@ -258,10 +268,16 @@ source = Path('k8s/argocd/opsboard.yaml').read_text()
 original = 'https://github.com/Mishkaaass/ci-cd-lab.git'
 if source.count(original) != 2:
     raise SystemExit('STOP: unexpected Argo CD application source manifest')
-Path(sys.argv[2]).write_text(source.replace(original, sys.argv[1]))
+if source.count('targetRevision: main') != 1:
+    raise SystemExit('STOP: unexpected Argo CD target revision')
+Path(sys.argv[2]).write_text(
+    source.replace(original, sys.argv[1]).replace(
+        'targetRevision: main', 'targetRevision: ' + sys.argv[3]
+    )
+)
 PY
   kube -n argocd apply -f "$STATE/argo-opsboard.yaml"
-  info "PASS: Argo CD tracks Git main from $remote (not your local worktree)"
+  info "PASS: Argo CD tracks Git $revision from $remote (not your local worktree)"
 }
 
 wait_healthy() {

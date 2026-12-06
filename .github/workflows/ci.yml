@@ -137,7 +137,7 @@ jobs:
   docker:
     name: Container security
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
 
     steps:
       - name: Download repository
@@ -228,6 +228,16 @@ jobs:
           done
           docker exec -e PGPASSWORD=ephemeral_ci_only "$name" psql -h 127.0.0.1 -U security_test -d opsboard_security_test -v ON_ERROR_STOP=1 -c 'SELECT 1;'
           echo '[PASS] Restricted PostgreSQL runtime starts and serves SQL'
+
+      - name: Set up Python for clean learner acceptance
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14"
+      - name: Real first-time Blue/Green and GitOps learner acceptance
+        env:
+          OPSBOARD_CI_GIT_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+          GITOPS_REPO_URL: https://github.com/Mishkaaass/ci-cd-lab.git
+        run: bash scripts/ci-learner.sh
 
   application-security:
     name: API and browser security
