@@ -79,3 +79,16 @@ An unchanged PVC UID and readiness do not prove record-level database survival.
 
 **Never publish real auth tokens, PostgreSQL URLs, kubeconfigs, or Secrets in
 issue comments, CI logs, README screenshots, or audit reports.**
+
+## Security maintenance promotion (2026-12-06)
+
+Application and PostgreSQL are now pinned to the exact digests verified by
+[CD run 47642670749](https://github.com/Mishkaaass/ci-cd-lab/actions/runs/47642670749)
+for source `ecbca85ce919b40ed1b4f73ac52aa60db164d38d`. PostgreSQL remains
+on the existing major version 18. No authentication reference, secret or PVC
+configuration is changed. A first-time learner acceptance test uses the same
+reviewer and GitOps commands on a disposable hosted runner, scans both exact
+GitOps images before startup and verifies the application SHA, authentication,
+real drift recovery and retained PVC UID. The GitOps CI-only revision override
+is restricted to the official repository and hosted CI; regular learners
+continue to track main. This test does not certify backup/restore or other OSes.

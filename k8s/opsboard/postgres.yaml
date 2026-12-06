@@ -40,7 +40,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: postgres
-          image: ghcr.io/mishkaaass/ci-cd-lab@sha256:39f6145207cb4ed39d5811d7cdbc43fd3ff5ffe9ca392baf64f9776d4c1e85ae
+          image: ghcr.io/mishkaaass/ci-cd-lab@sha256:d4af3758dc18c29f1956253dcfb248ef0d3579dff1d91a9392812f0cd5b3b65b
           envFrom:
             - secretRef:
                 name: opsboard-db

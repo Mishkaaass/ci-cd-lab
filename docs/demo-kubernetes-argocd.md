@@ -103,3 +103,12 @@ The test temporarily changes the OpsBoard Deployment from **1 replica to 2**. Gi
 **Trouble?** See [Troubleshooting](reviewer-tour.md) for `ImagePullBackOff`, `OutOfSync`, access and port issues.
 
 [RUN REQUIREMENTS](REQUIREMENTS.md) · [← Back to main README](../README.md)
+
+## Maintenance and acceptance evidence
+
+Use a current clone of main, not an old release archive. The application and
+PostgreSQL digests are promoted through reviewed changes after the exact CD
+artifact has passed security checks. The Container security job includes a
+fresh hosted Linux learner exercise with the same CLI commands, public GHCR
+pull, application readiness, viewer authentication and Argo CD drift test.
+See the actual workflow result before treating a revision as verified.
