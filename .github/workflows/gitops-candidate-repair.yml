@@ -7,6 +7,9 @@ on:
     paths: ['.github/workflows/gitops-candidate-repair.yml']
 permissions:
   contents: read
+concurrency:
+  group: gitops-security-repair-candidate
+  cancel-in-progress: true
 jobs:
   candidate:
     if: github.repository == 'Mishkaaass/ci-cd-lab'
@@ -46,6 +49,7 @@ jobs:
           sh scripts/scan-image.sh opsboard:repair
           sh scripts/scan-image.sh opsboard-postgres:repair
           python3 scripts/test-release-security.py opsboard:repair "$TESTED_SHA" opsboard-postgres:repair
+          mv artifacts/security "$RUNNER_TEMP/gitops-local-security-report"
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         with:
           registry: ghcr.io
