@@ -56,7 +56,11 @@ class TestWindowsSupport(unittest.TestCase):
 
     def test_existing_readme_not_replaced(self):
         src = README.read_text(encoding="utf-8")
-        self.assertIn("## Windows — WSL 2 + Docker Desktop", src)
+        self.assertIn("### Windows\n\n<details>", src)
+        self.assertIn("<summary><strong>🪟 Windows 10 / 11 — WSL 2 + Docker Desktop</strong></summary>", src)
+        self.assertIn("### Linux\n\n<details>", src)
+        self.assertIn("### macOS\n\n<details>", src)
+        self.assertEqual(src.count("<details>"), src.count("</details>"))
         self.assertIn("## 5-minute recruiter demo — start here", src)
         self.assertEqual(src.count("```mermaid"), 3)
         self.assertIn("Developed by Moshe Bogo", src)
