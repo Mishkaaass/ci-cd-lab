@@ -36,7 +36,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: opsboard
-          image: ghcr.io/mishkaaass/ci-cd-lab@sha256:eae8f4a2257a107ec58241dc203875bcc47d8f384ff5a63f420c6661ba442ed0
+          image: ghcr.io/mishkaaass/ci-cd-lab@sha256:3f211f1e51373dbc2906a7530d47d4c2b1a9d6daef398caa307b028bd47031c4
           ports:
             - name: http
               containerPort: 8000
@@ -48,9 +48,9 @@ spec:
             - name: APP_ENV
               value: kubernetes
             - name: APP_VERSION
-              value: sha-ecbca85
+              value: sha-dfc66c7
             - name: GIT_SHA
-              value: ecbca85ce919b40ed1b4f73ac52aa60db164d38d
+              value: dfc66c79249020f7eb156480e4b2c7a63b6e80aa
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
