@@ -77,7 +77,18 @@ Choose the operating system you are using. The browser console and the full live
 
 Windows and macOS routes are documented separately; the full cross-platform runtime has not been independently verified on every OS/CPU combination. CI validates the Linux reference environment.
 
-## Linux — native Ubuntu / Debian
+Choose your operating system and expand its instructions.
+
+| Linux | macOS | Windows |
+| :---: | :---: | :---: |
+| [🐧 **Linux →**](#linux) | [🍎 **macOS →**](#macos) | [🪟 **Windows →**](#windows) |
+
+<a id="linux--native-ubuntu--debian"></a>
+
+### Linux
+
+<details>
+<summary><strong>🐧 Ubuntu / Debian — full Docker and GitOps showcase (recommended)</strong></summary>
 
 For an installation checklist and official tool links, see [Linux prerequisites](docs/linux.md).
 
@@ -119,31 +130,14 @@ Want to run only one test? Choose the separate **Docker** or **GitOps** action i
 
 **Viewer-only mode:** `make viewer` (or `bash scripts/unified-console.sh serve`) opens the interface under `.venv/bin/python` without enabling local deployments or installing application packages. For a manual advanced drill, see `bash scripts/reviewer.sh drill` and `bash scripts/gitops-demo.sh drift-test` below.
 
-## Windows — WSL 2 + Docker Desktop
+</details>
 
-On Windows 10/11, run the **same Linux-based live demo** through Ubuntu WSL 2. First install [WSL 2 + Ubuntu](https://learn.microsoft.com/en-us/windows/wsl/install) and [Docker Desktop](https://docs.docker.com/desktop/features/wsl/) with WSL Integration enabled for Ubuntu. Clone in PowerShell (skip cloning if you already have the repository), then open PowerShell **inside this repository**:
+<a id="macos--native-viewer-or-full-linux-lab"></a>
 
-```powershell
-git clone https://github.com/Mishkaaass/ci-cd-lab.git
-cd ci-cd-lab
-```
+### macOS
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows-showcase.ps1
-```
-
-The launcher verifies Docker Desktop, sets up Python 3.14 and the Kubernetes tools **inside Ubuntu**, then starts the local console. Open `http://127.0.0.1:18002/` in Windows. In a second PowerShell window, retrieve the private tokens from the same WSL distribution:
-
-```powershell
-wsl.exe --exec sh -lc 'cat ~/.config/ci-cd-lab/unified-console/viewer.token'
-wsl.exe --exec sh -lc 'cat ~/.config/ci-cd-lab/unified-console/operator.token'
-```
-
-Unlock with the Viewer token. Click **Live Demo → Run full showcase**, enter the separate Operator token, and type `RUN all` in the original launcher terminal. Follow the terminal prompts for any first-time Ubuntu package installation or `sudo`; **never enter passwords in the browser**. Windows setup may take longer than five minutes; no native Windows container support is claimed.
-
-[Step-by-step Windows setup, Viewer token and troubleshooting](docs/windows.md).
-
-## macOS — native viewer or full Linux lab
+<details>
+<summary><strong>🍎 Intel / Apple Silicon — native viewer or full Linux VM</strong></summary>
 
 **Viewer-only (Intel and Apple silicon):** Install [Python 3.14](https://www.python.org/downloads/) and Git / Make (Apple Command Line Tools). If Homebrew is already installed, `brew install python@3.14` is an alternative. No Docker or Kubernetes is needed to explore the interface.
 
@@ -169,6 +163,39 @@ Stop with `Ctrl+C`. Missing Linux tools in the inventory are expected for viewer
 **Full live demo:** Use a dedicated Ubuntu VM or trusted Linux host, and follow the Linux section above inside that environment. The full supervisor relies on Linux Docker permissions and GNU utilities, so native macOS Docker Desktop alone is not the documented full-demo route. Use an x86-64 Linux environment for the reference GitOps image; an ARM guest may require a separately reviewed compatible application image.
 
 [macOS setup, VM access and architecture caveats](docs/macos.md).
+
+</details>
+
+<a id="windows--wsl-2--docker-desktop"></a>
+
+### Windows
+
+<details>
+<summary><strong>🪟 Windows 10 / 11 — WSL 2 + Docker Desktop</strong></summary>
+
+On Windows 10/11, run the **same Linux-based live demo** through Ubuntu WSL 2. First install [WSL 2 + Ubuntu](https://learn.microsoft.com/en-us/windows/wsl/install) and [Docker Desktop](https://docs.docker.com/desktop/features/wsl/) with WSL Integration enabled for Ubuntu. Clone in PowerShell (skip cloning if you already have the repository), then open PowerShell **inside this repository**:
+
+```powershell
+git clone https://github.com/Mishkaaass/ci-cd-lab.git
+cd ci-cd-lab
+```
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows-showcase.ps1
+```
+
+The launcher verifies Docker Desktop, sets up Python 3.14 and the Kubernetes tools **inside Ubuntu**, then starts the local console. Open `http://127.0.0.1:18002/` in Windows. In a second PowerShell window, retrieve the private tokens from the same WSL distribution:
+
+```powershell
+wsl.exe --exec sh -lc 'cat ~/.config/ci-cd-lab/unified-console/viewer.token'
+wsl.exe --exec sh -lc 'cat ~/.config/ci-cd-lab/unified-console/operator.token'
+```
+
+Unlock with the Viewer token. Click **Live Demo → Run full showcase**, enter the separate Operator token, and type `RUN all` in the original launcher terminal. Follow the terminal prompts for any first-time Ubuntu package installation or `sudo`; **never enter passwords in the browser**. Windows setup may take longer than five minutes; no native Windows container support is claimed.
+
+[Step-by-step Windows setup, Viewer token and troubleshooting](docs/windows.md).
+
+</details>
 
 ## Architecture in three small diagrams
 
