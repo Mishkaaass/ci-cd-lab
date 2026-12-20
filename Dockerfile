@@ -21,7 +21,13 @@ RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
        libsqlite3-0 \
        perl-base \
        libzstd1 \
-       libssl3t64 openssl openssl-provider-legacy \
+       libssl3t64 openssl openssl-provider-legacy libc-bin libc6 login.defs passwd \
+    && for package in libc-bin libc6; do \
+         dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$package")" ge 2.41-12+deb13u6 || exit 1; \
+       done \
+    && for package in login.defs passwd; do \
+         dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$package")" ge 1:4.17.5-0+deb13u1 || exit 1; \
+       done \
     && for package in libssl3t64 openssl openssl-provider-legacy; do \
          dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$package")" ge 3.5.10-1~deb13u1 || exit 1; \
        done \
