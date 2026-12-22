@@ -11,6 +11,21 @@ Through an interactive dashboard with **live deployment events, real CI results,
 *Developed by Moshe Bogo*
 
 [![CI](https://github.com/Mishkaaass/ci-cd-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/Mishkaaass/ci-cd-lab/actions/workflows/ci.yml) [![CD](https://github.com/Mishkaaass/ci-cd-lab/actions/workflows/cd.yml/badge.svg)](https://github.com/Mishkaaass/ci-cd-lab/actions/workflows/cd.yml) [![Release](https://img.shields.io/github/v/release/Mishkaaass/ci-cd-lab)](https://github.com/Mishkaaass/ci-cd-lab/releases/latest) [![License: MIT](https://img.shields.io/github/license/Mishkaaass/ci-cd-lab)](LICENSE)
+
+<sub><strong>Technology stack</strong></sub>
+
+[![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)](app.py)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat&logo=fastapi&logoColor=white)](app.py)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat&logo=postgresql&logoColor=white)](k8s/opsboard/postgres.yaml)
+[![Nginx](https://img.shields.io/badge/Nginx-009639?style=flat&logo=nginx&logoColor=white)](Dockerfile.nginx)
+[![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)](compose.yml)
+[![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?style=flat&logo=kubernetes&logoColor=white)](k8s/opsboard/)
+[![Argo CD](https://img.shields.io/badge/Argo%20CD-EF7B4D?style=flat&logo=argo&logoColor=white)](k8s/argocd/)
+[![Kustomize](https://img.shields.io/badge/Kustomize-326CE5?style=flat)](k8s/opsboard/kustomization.yaml)
+[![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?style=flat&logo=githubactions&logoColor=white)](.github/workflows/)
+[![Trivy](https://img.shields.io/badge/Trivy-1904DA?style=flat)](scripts/scan-image.sh)
+[![Gitleaks](https://img.shields.io/badge/Gitleaks-D64B4B?style=flat)](.github/workflows/ci.yml)
+
 ![OpsBoard Guided Journey homepage](docs/assets/opsboard-guided-home.png)
 
 *Preview data is illustrative. Live results are read from the actual local labs and GitHub Actions.*
